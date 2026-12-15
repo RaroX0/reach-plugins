@@ -30,10 +30,11 @@ main{height:100%;display:flex;flex-direction:column;gap:10px;padding:4px 8px 6px
 body.standalone main{height:auto;min-height:100%;padding:20px}
 body.standalone .cal{flex:0 0 150px}
 
-.top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;min-height:26px}
+.top{display:flex;align-items:center;gap:10px;flex-wrap:nowrap;min-height:26px;min-width:0}
+.pill{flex:none}
 .summary{margin:0;font-size:12px;color:var(--text-2)}
 /* Period chips, in the RrStatusPill look without the dot */
-.years{display:flex;gap:4px;margin-left:auto;overflow-x:auto;scrollbar-width:none;max-width:100%}
+.years{display:flex;gap:4px;margin-left:auto;overflow-x:auto;scrollbar-width:none;max-width:100%;min-width:0}
 .years::-webkit-scrollbar{display:none}
 /* Not enough room for the summary next to the period chips; the stats say the same */
 @media (max-width:719px){.top:has(.years:not([hidden])) .summary{display:none}}
@@ -61,7 +62,7 @@ body.standalone .cal{flex:0 0 150px}
 .stat.hot b{color:var(--primary)}
 
 /* Calendar */
-.cal{flex:1 1 auto;min-height:0;position:relative;display:flex;align-items:center;justify-content:center}
+.cal{flex:1 1 auto;min-height:0;position:relative;display:flex;align-items:center;justify-content:center;overflow:hidden}
 .cal svg{display:block;overflow:visible;outline:none;border-radius:4px}
 .cal svg:focus-visible{box-shadow:0 0 0 2px var(--text)}
 .cal text{fill:var(--text-2);font:400 10px "Poppins",system-ui,sans-serif}
@@ -90,6 +91,10 @@ body.standalone .cal{flex:0 0 150px}
 /* Short tiles: drop what the calendar can do without */
 @media (max-height:239px){.summary,.foot p{display:none}.stat b{font-size:15px}.stat{padding:3px 8px}main{gap:6px}}
 @media (max-height:179px){.stats,.foot{display:none}}
+/* Narrow and not tall: the stats would take two rows and squash the calendar */
+@media (max-width:519px) and (max-height:299px){.stats{display:none}}
+/* Tiny tiles: the calendar and the lock state only */
+@media (max-height:119px){.summary,.years{display:none}main{gap:4px;padding:2px 6px 4px}.top{min-height:22px}.pill{padding:2px 9px}}
 </style>
 </head>
 <body>
@@ -255,12 +260,21 @@ function drawCalendar() {
   const lastSunday = addDays(lastDay, -lastDay.getDay());
   const firstSunday = addDays(r.start, -r.start.getDay());
   const periodWeeks = Math.round((lastSunday - firstSunday) / (7 * 864e5)) + 1; // 53, sometimes 54
-  const fitH = Math.floor((H - MONTH_H) / 7) - GAP;
-  let cell = Math.min(MAX_CELL, fitH, Math.floor((W - LABEL_W) / periodWeeks) - GAP);
-  let weeks = periodWeeks;
-  if (cell < MIN_CELL) { // too narrow for the whole period: keep the cells readable and show its last weeks
-    cell = Math.max(MIN_CELL, Math.min(MAX_CELL, fitH));
-    weeks = Math.min(periodWeeks, Math.max(4, Math.floor((W - LABEL_W + GAP) / (cell + GAP))));
+  // Never taller than the box: on short tiles the month names go first, then the cells shrink
+  let monthH = MONTH_H, fitH = Math.floor((H - monthH + GAP) / 7) - GAP;
+  if (fitH < 6) { monthH = 0; fitH = Math.floor((H + GAP) / 7) - GAP; }
+  fitH = Math.max(2, fitH);
+  // Day names need 9px cells; below that their column goes too
+  let labelW, cell, weeks;
+  for (labelW of [LABEL_W, 0]) {
+    const fitW = Math.floor((W - labelW + GAP) / periodWeeks) - GAP;
+    cell = Math.min(MAX_CELL, fitH, fitW);
+    weeks = periodWeeks;
+    if (fitW < MIN_CELL && fitW < fitH) { // too narrow for the whole period: keep the cells readable and show its last weeks
+      cell = Math.min(MAX_CELL, fitH);
+      weeks = Math.min(periodWeeks, Math.max(4, Math.floor((W - labelW + GAP) / (cell + GAP))));
+    }
+    if (cell >= 9) break;
   }
   const step = cell + GAP;
   // Cut short, the grid ends with the week of the last day shown (today in the current year)
@@ -274,22 +288,22 @@ function drawCalendar() {
       if (date > r.end) break;
       if (date < r.start) continue;
       // Month names over the first week that starts in that month, as on GitHub
-      if (dow === 0 && date.getDate() <= 7 && w - lastLabelCol >= 3 && w < weeks - 1) {
-        svg += `<text x="${LABEL_W + w * step}" y="10">${date.toLocaleDateString([], { month: 'short' })}</text>`;
+      if (monthH && dow === 0 && date.getDate() <= 7 && w - lastLabelCol >= 3 && w < weeks - 1) {
+        svg += `<text x="${labelW + w * step}" y="10">${date.toLocaleDateString([], { month: 'short' })}</text>`;
         lastLabelCol = w;
       }
       const secs = m.perDay.get(keyOf(date)) || 0;
       const untracked = m.trackedFrom && date < m.trackedFrom && !secs;
       const cls = (untracked ? 'nd' : 'l' + level(secs)) + (date.getTime() === m.today.getTime() ? ' today' : '');
-      const x = LABEL_W + w * step, y = MONTH_H + dow * step;
+      const x = labelW + w * step, y = monthH + dow * step;
       cells.push({ date, secs, untracked, x, y });
       svg += `<rect class="${cls}" x="${x}" y="${y}" width="${cell}" height="${cell}" data-i="${cells.length - 1}"/>`;
     }
   }
   [[1, 'Mon'], [3, 'Wed'], [5, 'Fri']].forEach(([dow, t]) => {
-    if (cell >= 9) svg += `<text x="0" y="${MONTH_H + dow * step + cell - 1}">${t}</text>`;
+    if (cell >= 9) svg += `<text x="0" y="${monthH + dow * step + cell - 1}">${t}</text>`;
   });
-  const width = LABEL_W + weeks * step - GAP, height = MONTH_H + 7 * step - GAP;
+  const width = labelW + weeks * step - GAP, height = monthH + 7 * step - GAP;
   const summary = `Lock calendar ${r.full ? 'for ' + period : 'for the past year'}, ${weeks} weeks. ${days(m.period.lockedDays)} locked ${r.label}, current streak ${days(m.cur)}, longest streak ${days(m.best)}. Use the arrow keys to read each day.`;
   box.innerHTML = `<svg id="svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" tabindex="0" role="img" aria-label="${summary}">${svg}<rect class="cursor" id="cursor" width="${cell + 2}" height="${cell + 2}" visibility="hidden"/></svg>`;
   model.cells = cells; model.cell = cell;
