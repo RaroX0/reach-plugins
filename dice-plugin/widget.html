@@ -248,9 +248,14 @@ async function start(token) {
 function connect() {
   connecting ||= (async () => {
     let token;
-    try { ({ token } = await ReachWidget.getToken()); }
-    catch (e) { throw new Error(e.code ? e.message : 'Open this widget from Reach to roll.'); } // no code: Reach never answered
-    await start(token);
+    for (let attempt = 0; ; attempt++) {
+      let token;
+      try { ({ token } = await ReachWidget.getToken()); }
+      catch (e) { throw new Error(e.code ? e.message : 'Open this widget from Reach to roll.'); } // no code: Reach never answered
+      // A token lasts 60 seconds; if it ran out on the way (a sleeping server takes a while to wake), fetch one more
+      try { return await start(token); }
+      catch (e) { if (attempt || !e.data?.reauth) throw e; }
+    }
   })().finally(() => { connecting = null; });
   return connecting;
 }

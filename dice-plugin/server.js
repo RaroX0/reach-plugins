@@ -141,7 +141,14 @@ const routes = {
     if (!token || typeof token !== 'string') return send(res, 400, { error: 'Missing token.' });
     let ctx;
     try { ctx = await reach('POST', '/v1/widget-tokens/exchange', { body: { token } }); }
-    catch (e) { return e.code === 'RR-PLUGIN-038' ? fail(res, e) : send(res, 401, { error: 'This link has expired. Reopen the widget from Reach.' }); }
+    catch (e) {
+      console.warn(`Widget token exchange failed: ${e.status} ${e.code || ''} ${e.message}`);
+      if (e.code === 'RR-PLUGIN-038') return fail(res, e);
+      // Reach refused our bot token itself (401 without a plugin error code): a server setup problem, not the viewer's
+      if (e.status === 401 && !e.code) return send(res, 502, { error: 'The plugin server can’t sign in to Reach. Its bot token needs replacing.' });
+      if (e.code === 'RR-PLUGIN-012') return send(res, 401, { error: 'This link has expired. Reopen the widget from Reach.', reauth: true });
+      return send(res, 502, { error: 'Couldn’t reach Reach. Try again in a moment.' });
+    }
     if (!ctx.lockId) return send(res, 400, { error: 'D20 Time Roll only works on a lock.' });
 
     const s = {
@@ -224,4 +231,10 @@ http.createServer(async (req, res) => {
     }
     await h(req, res, s);
   } catch (e) { console.error(e); send(res, 500, { error: 'Something went wrong.' }); }
-}).listen(cfg.port, () => console.log(`D20 plugin on :${cfg.port}, Reach API ${cfg.apiBase}`));
+}).listen(cfg.port, () => {
+  console.log(`D20 plugin on :${cfg.port}, Reach API ${cfg.apiBase}`);
+  // Say right away in the logs whether the bot token works
+  reach('GET', '/v1/plugin').then(
+    p => console.log(`Bot token OK: ${p?.name ?? 'plugin'}`),
+    e => console.error(`Bot token check failed: ${e.status} ${e.code || ''} ${e.message}. Check PLUGIN_TOKEN.`));
+});
