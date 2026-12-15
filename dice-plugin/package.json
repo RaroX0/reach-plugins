@@ -1,0 +1,12 @@
+{
+  "name": "reach-dice-plugin",
+  "version": "2.0.0",
+  "private": true,
+  "description": "D20 Time Roll, the first official Reach Restraints plugin.",
+  "main": "server.js",
+  "engines": { "node": ">=20.6" },
+  "scripts": {
+    "start": "node --env-file=.env server.js",
+    "dev": "node --env-file=.env --watch server.js"
+  }
+}

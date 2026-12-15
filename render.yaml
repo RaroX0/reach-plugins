@@ -1,0 +1,48 @@
+# Render Blueprint: both Reach plugins as free web services.
+# New > Blueprint in Render, pick this repo, and paste each PLUGIN_TOKEN when asked.
+services:
+  - type: web
+    name: reach-dice-plugin
+    runtime: node
+    plan: free
+    rootDir: dice-plugin
+    buildCommand: npm install --omit=dev
+    startCommand: node server.js   # env vars come from Render, not .env
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: PLUGIN_TOKEN
+        sync: false          # paste the rrplug_ token from Reach > Settings > My Plugins
+      - key: SESSION_SECRET
+        generateValue: true  # fixed random value, so restarts don't sign people out
+      - key: REACH_API_BASE
+        value: https://plugins.rayoflight.dev
+      - key: SECONDS_PER_POINT
+        value: "600"
+      - key: COOLDOWN_SECONDS
+        value: "3600"
+
+  - type: web
+    name: reach-heatmap-plugin
+    runtime: node
+    plan: free
+    rootDir: heatmap-plugin
+    buildCommand: npm install --omit=dev
+    startCommand: node server.js
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: PLUGIN_TOKEN
+        sync: false
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: REACH_API_BASE
+        value: https://plugins.rayoflight.dev
+      - key: HISTORY_SINCE
+        value: "2024-01-01"
+      - key: POLL_MINUTES
+        value: "5"
+      - key: INCLUDE_TEST_LOCKS
+        value: "false"

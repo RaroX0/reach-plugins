@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>D20 Time Roll</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap">
+<style>
+/* Reach Restraints theme (src/shared/theme/rrTheme.ts in the Reach frontend) */
+:root{
+  --primary:#bd8ae6;--primary-dark:#8460a1;--on-primary:rgba(0,0,0,.87);
+  --paper:#1c1d20;--bg:#181818;--text:#fdfcfd;--text-2:#a4a4a4;--divider:rgba(255,255,255,.1);
+  --success:#2ec48e;--error:#ff5d5d;--warning:#ff9f43;--info:#4fb3ff;
+  color-scheme:dark
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+/* Transparent inside Reach, so the tile's own card shows through; paper when opened on its own */
+body{background:transparent;color:var(--text);font:400 14px/1.5 "Poppins",system-ui,-apple-system,"Segoe UI",sans-serif;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0);-webkit-font-smoothing:antialiased}
+body.standalone{background:var(--paper)}
+main{max-width:380px;margin:0 auto;padding:16px;display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center}
+
+.head{display:flex;flex-direction:column;align-items:center;gap:6px;min-height:1.5em}
+.lock{margin:0;font-size:16px;font-weight:500;color:var(--text)}
+.end{margin:0;font-size:13px;color:var(--text-2)}
+.end:empty{display:none}
+
+/* RrStatusPill */
+.pill{--c:var(--primary);display:inline-flex;align-items:center;gap:8px;padding:5px 12px;border-radius:999px;background:color-mix(in srgb,var(--c) 12%,transparent);border:1px solid color-mix(in srgb,var(--c) 35%,transparent);color:var(--c);font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;white-space:nowrap}
+.pill::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}
+.pill.pulse::before{animation:pulse 1.6s ease-out infinite}
+.pill[data-accent=success]{--c:var(--success)}.pill[data-accent=error]{--c:var(--error)}.pill[data-accent=warning]{--c:var(--warning)}.pill[data-accent=info]{--c:var(--info)}.pill[data-accent=secondary]{--c:var(--text-2)}
+.pill[hidden]{display:none}
+@keyframes pulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--c) 40%,transparent)}70%{box-shadow:0 0 0 8px transparent}100%{box-shadow:0 0 0 0 transparent}}
+
+/* The die */
+.die{width:168px;height:168px;position:relative;filter:drop-shadow(0 8px 24px rgba(189,138,230,.18))}
+.die svg{width:100%;height:100%;display:block;overflow:visible}
+.die .body{fill:url(#dieFill);stroke:var(--primary);stroke-width:3;stroke-linejoin:round}
+.die .facet{fill:none;stroke:var(--primary);stroke-width:1.5;stroke-linejoin:round;opacity:.45}
+.die .face{fill:rgba(189,138,230,.10)}
+.die text{fill:var(--text);font:600 52px/1 "Poppins",system-ui,sans-serif;text-anchor:middle;dominant-baseline:central}
+.die.add .body{stroke:var(--error)}.die.add .facet{stroke:var(--error)}
+.die.remove .body{stroke:var(--success)}.die.remove .facet{stroke:var(--success)}
+.die .body,.die .facet{transition:stroke .3s ease}
+.die.rolling{animation:tumble .45s ease-in-out infinite}
+@keyframes tumble{0%{transform:rotate(-8deg) scale(1)}50%{transform:rotate(9deg) scale(1.05)}100%{transform:rotate(-8deg) scale(1)}}
+.die.landed{animation:land .35s ease-out}
+@keyframes land{0%{transform:scale(1.08)}100%{transform:scale(1)}}
+@media (prefers-reduced-motion:reduce){.die.rolling,.die.landed,.pill.pulse::before{animation:none}}
+
+/* MUI contained primary button */
+button{font:500 14px/1.75 "Poppins",system-ui,sans-serif;letter-spacing:.02857em;text-transform:uppercase;color:var(--on-primary);background:var(--primary);border:0;border-radius:4px;padding:8px 22px;min-width:180px;cursor:pointer;box-shadow:0 3px 1px -2px rgba(0,0,0,.2),0 2px 2px 0 rgba(0,0,0,.14),0 1px 5px 0 rgba(0,0,0,.12);transition:background-color .25s,box-shadow .25s}
+button:hover:not(:disabled){background:var(--primary-dark);box-shadow:0 2px 4px -1px rgba(0,0,0,.2),0 4px 5px 0 rgba(0,0,0,.14),0 1px 10px 0 rgba(0,0,0,.12)}
+button:disabled{color:rgba(255,255,255,.3);background:rgba(255,255,255,.12);box-shadow:none;cursor:default}
+button:focus-visible{outline:2px solid var(--text);outline-offset:3px}
+
+/* Cooldown: MUI LinearProgress */
+.cool{width:100%;max-width:240px;display:flex;flex-direction:column;gap:6px}
+.cool[hidden]{display:none}
+.bar{height:4px;border-radius:2px;background:rgba(189,138,230,.24);overflow:hidden}
+.bar span{display:block;height:100%;background:var(--primary);transition:width 1s linear}
+.cool p{margin:0;font-size:13px;color:var(--text-2)}
+
+#result{margin:0;font-size:16px;font-weight:600}
+#result:empty{margin:0;height:0}
+#result.add{color:var(--error)}#result.remove{color:var(--success)}
+#err{margin:0;color:var(--error);font-size:13px;min-height:0}
+#err:empty{display:none}
+#last{margin:0;font-size:12px;color:var(--text-2)}
+#last:empty{display:none}
+.rule{margin:4px 0 0;padding-top:10px;border-top:1px solid var(--divider);width:100%;font-size:12px;color:var(--text-2)}
+
+/* Dashboard tiles are short and usually wide: die beside the controls */
+@media (max-height:499px){
+  body{display:flex}
+  main{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:1fr repeat(6,auto) 1fr auto;gap:0 16px;align-items:center;justify-items:start;width:100%;max-width:500px;margin:auto;padding:8px 12px;text-align:left}
+  .die{grid-column:1;grid-row:1/span 8;width:clamp(64px,min(44vh,30vw),140px);height:auto;aspect-ratio:1}
+  .head,button,.cool,#result,#err,#last{grid-column:2}
+  .head{grid-row:2;align-items:flex-start;gap:4px;min-height:0}
+  .lock{font-size:14px}.end{font-size:12px}
+  button{grid-row:3;min-width:0;margin-top:8px;padding:6px 16px;font-size:13px}
+  .cool{grid-row:4;margin-top:8px}
+  #result{grid-row:5;min-height:0;font-size:14px}
+  #err{grid-row:6;font-size:12px}
+  #last{grid-row:7}
+  #result:not(:empty),#err:not(:empty),#last:not(:empty){margin-top:6px}
+  .rule{grid-column:1/-1;grid-row:9;margin-top:8px;padding-top:6px;font-size:11px}
+}
+@media (max-height:219px){.rule,#last,.end{display:none}}
+</style>
+</head>
+<body>
+<main>
+  <div class="head">
+    <span class="pill" id="pill" hidden></span>
+    <p class="lock" id="lock"></p>
+    <p class="end" id="end"></p>
+  </div>
+  <div class="die" id="die" aria-hidden="true">
+    <svg viewBox="0 0 200 200">
+      <defs>
+        <linearGradient id="dieFill" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#2a2433"/>
+          <stop offset="1" stop-color="#1f1d24"/>
+        </linearGradient>
+      </defs>
+      <polygon class="body" points="100,8 180,54 180,146 100,192 20,146 20,54"/>
+      <polygon class="face" points="100,38 160,142 40,142"/>
+      <polygon class="facet" points="100,38 160,142 40,142"/>
+      <path class="facet" d="M100 38V8M100 38L20 54M100 38L180 54M160 142L180 54M160 142L180 146M160 142L100 192M40 142L20 54M40 142L20 146M40 142L100 192"/>
+      <text id="face" x="100" y="106">20</text>
+    </svg>
+  </div>
+  <button id="roll" disabled>Roll the d20</button>
+  <div class="cool" id="cool" hidden>
+    <div class="bar"><span id="bar"></span></div>
+    <p id="cooltext"></p>
+  </div>
+  <p id="result" aria-live="polite"></p>
+  <p id="err" role="alert"></p>
+  <p id="last"></p>
+  <p class="rule" id="rule"></p>
+</main>
+<script src="/reach-widget.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const query = new URLSearchParams(location.search);
+const demo = query.has('demo'); // ?demo previews the page without Reach
+const embedded = window.parent !== window;
+if (!embedded) document.body.classList.add('standalone');
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let session = null, connecting = null, rolling = false, cd = 0, cdTotal = 3600, per = 600, role = null, lock = null, last = null;
+
+const fmt = (s, secs) => {
+  s = Math.abs(Math.round(s));
+  const p = [[86400,'d'],[3600,'h'],[60,'m']].map(([n,u]) => { const v = Math.floor(s / n); s %= n; return v && v + u; }).filter(Boolean);
+  if (secs || !p.length) p.push(s + 's');
+  return p.slice(0, 3).join(' ');
+};
+const ago = iso => { const s = (Date.now() - Date.parse(iso)) / 1000; return s < 60 ? 'just now' : fmt(s) + ' ago'; };
+const whose = () => role === 'WEARER' ? 'your lock' : 'the lock';
+const who = r => ({ WEARER: 'the wearer', KEYHOLDER: 'a keyholder', INSTALLER: 'whoever added the plugin' })[r] || '';
+
+async function api(path, body, auth, retried) {
+  if (demo) return mock(path);
+  const r = await fetch(path, {
+    method: body ? 'POST' : 'GET',
+    headers: { ...(body && { 'Content-Type': 'application/json' }), ...(auth && { Authorization: 'Bearer ' + session }) },
+    body: body && JSON.stringify(body),
+  });
+  const j = await r.json().catch(() => ({}));
+  // Our session or the Reach session behind it ended (Reach ends idle sessions after 30 minutes): get a new widget token and try once more
+  if (r.status === 401 && auth && !retried) { await connect(); return api(path, body, auth, true); }
+  if (!r.ok) throw Object.assign(new Error(j.error || 'Something went wrong.'), { status: r.status, data: j });
+  return j;
+}
+
+function mock(path) {
+  const base = { role: 'WEARER', secondsPerPoint: 600, cooldownSeconds: 60, cooldownRemaining: 0, lastRoll: { roll: 13, seconds: -1800, at: new Date(Date.now() - 42 * 60e3).toISOString(), role: 'KEYHOLDER' },
+    lock: { name: 'Weekend lock', hasSession: true, scheduledEnd: new Date(Date.now() + 864e5).toISOString(), endHidden: false, isFrozen: false } };
+  if (path === '/api/session') return base;
+  const roll = 1 + Math.floor(Math.random() * 20), seconds = (10 - roll) * 600;
+  return new Promise(r => setTimeout(() => r({ ...base, roll, seconds, cooldownRemaining: 60, lastRoll: { roll, seconds, at: new Date().toISOString(), role: 'WEARER' } }), 300));
+}
+
+function apply(st) {
+  per = st.secondsPerPoint || per;
+  cdTotal = st.cooldownSeconds || cdTotal;
+  cd = st.cooldownRemaining || 0;
+  if (st.role) role = st.role;
+  if ('lock' in st && st.lock) lock = st.lock;
+  if ('lastRoll' in st) { if (!last && st.lastRoll && !rolling && $('face').textContent === '20') show(st.lastRoll.roll); last = st.lastRoll; }
+  render();
+}
+
+function pill(text, accent, pulse) {
+  const el = $('pill');
+  el.hidden = !text; el.textContent = text || ''; el.dataset.accent = accent || 'primary'; el.classList.toggle('pulse', !!pulse);
+}
+
+function render() {
+  if (lock) {
+    $('lock').textContent = lock.name;
+    let end = '';
+    if (!lock.hasSession) pill('Not locked', 'secondary');
+    else if (lock.isTimeUp) pill('Time’s up', 'success');
+    else if (lock.isFrozen) { pill('Frozen', 'info'); end = 'The timer is frozen.'; }
+    else if (lock.endHidden) { pill('Locked', 'primary', true); end = 'The unlock time is hidden.'; }
+    else pill('Locked', 'primary', true);
+    if (lock.hasSession && lock.scheduledEnd) end = 'Unlocks ' + new Date(lock.scheduledEnd).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+    $('end').textContent = end;
+  }
+  $('last').textContent = !session && !demo ? (connecting ? 'Connecting to Reach…' : '') : last && !rolling ? `Last roll: ${last.roll}${last.role ? ' by ' + who(last.role) : ''}, ${ago(last.at)}` : '';
+  $('rule').textContent = `Under 10 adds time, over 10 takes time off, 10 changes nothing. Each point from 10 is ${fmt(per)}.`;
+  update();
+}
+
+function update() {
+  const noLock = lock && !lock.hasSession;
+  $('roll').disabled = rolling || (!session && !demo) || cd > 0 || !!noLock;
+  const cool = cd > 0 && !rolling;
+  $('cool').hidden = !cool;
+  if (cool) {
+    $('bar').style.width = Math.max(0, Math.min(100, (1 - cd / cdTotal) * 100)) + '%';
+    $('cooltext').textContent = 'Next roll in ' + fmt(cd, true);
+  }
+}
+setInterval(() => { if (cd > 0) { cd--; update(); } }, 1000);
+
+const show = n => { $('face').textContent = n; };
+const setErr = m => { $('err').textContent = m || ''; };
+
+function outcome(r) {
+  const el = $('result'), die = $('die');
+  die.classList.remove('add', 'remove');
+  if (r.seconds > 0) { el.className = 'add'; die.classList.add('add'); el.textContent = `Rolled ${r.roll}. ${fmt(r.seconds)} added to ${whose()}.`; }
+  else if (r.seconds < 0) { el.className = 'remove'; die.classList.add('remove'); el.textContent = `Rolled ${r.roll}. ${fmt(r.seconds)} taken off ${whose()}.`; }
+  else { el.className = ''; el.textContent = 'Rolled 10. No change.'; }
+}
+
+async function roll() {
+  if (rolling || cd > 0) return;
+  rolling = true; setErr(''); $('result').textContent = ''; $('result').className = '';
+  const die = $('die'); die.classList.remove('add', 'remove', 'landed'); die.classList.add('rolling'); render();
+  const tumble = reduce ? 0 : setInterval(() => show(1 + Math.floor(Math.random() * 20)), 70);
+  const minimum = new Promise(r => setTimeout(r, reduce ? 0 : 1100));
+  try {
+    const [res] = await Promise.all([api('/api/roll', {}, true), minimum]);
+    clearInterval(tumble); show(res.roll); outcome(res); rolling = false; apply(res);
+  } catch (e) {
+    clearInterval(tumble); show('?'); setErr(e.message);
+    if (e.data) { rolling = false; apply({ ...e.data, cooldownRemaining: e.data.cooldownRemaining || 0 }); }
+  } finally {
+    rolling = false; die.classList.remove('rolling'); if (!reduce) { void die.offsetWidth; die.classList.add('landed'); } render();
+  }
+}
+
+// Trade a single-use widget token for a session with our backend. Also replaces a session that ended.
+async function start(token) {
+  const st = await api('/api/session', { token });
+  session = st.session || 'demo'; apply(st);
+}
+
+// Ask Reach for a token. The SDK announces the widget and waits for Reach's answer by itself.
+function connect() {
+  connecting ||= (async () => {
+    let token;
+    try { ({ token } = await ReachWidget.getToken()); }
+    catch (e) { throw new Error(e.code ? e.message : 'Open this widget from Reach to roll.'); } // no code: Reach never answered
+    await start(token);
+  })().finally(() => { connecting = null; });
+  return connecting;
+}
+
+// A pinned tile stays open for hours: catch up on the cooldown, the last roll and the unlock time when it comes back
+async function refresh() {
+  if (demo || !session || rolling) return;
+  try {
+    const st = await api('/api/state', null, true);
+    if (!rolling) { setErr(''); apply(st); }
+  } catch (e) { setErr(e.message); }
+}
+
+$('roll').addEventListener('click', roll);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+setInterval(() => { if (!document.hidden) refresh(); }, 60e3); // someone else at the lock may have rolled
+if (demo) start('demo').then(render);
+else connect().then(() => ReachWidget.autoResize(), e => setErr(e.message)).finally(render);
+render();
+</script>
+</body>
+</html>

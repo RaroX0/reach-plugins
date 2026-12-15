@@ -1,0 +1,10 @@
+{
+  "name": "D20 Time Roll",
+  "description": "Roll a d20 on a lock. Under 10 adds time, over 10 takes time off, and a 10 changes nothing. One roll per lock per hour, shared by the wearer and keyholders.",
+  "category": "LOCK",
+  "scopes": ["lock:read", "lock:time", "lock:log"],
+  "widgetUrl": "https://reach-dice-plugin.onrender.com/widget",
+  "iconUrl": null,
+  "supportUrl": null,
+  "privacyUrl": null
+}

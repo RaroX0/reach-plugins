@@ -1,0 +1,10 @@
+{
+  "name": "Lock Streaks",
+  "description": "A calendar of how long you were locked each day, like a contribution graph. Shows your current and longest streak, your longest lock and your total locked time over the past year.",
+  "category": "DASHBOARD",
+  "scopes": ["user:read"],
+  "widgetUrl": "https://reach-heatmap-plugin.onrender.com/widget",
+  "iconUrl": null,
+  "supportUrl": null,
+  "privacyUrl": null
+}

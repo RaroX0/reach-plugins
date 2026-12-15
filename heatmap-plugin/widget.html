@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Lock Streaks</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap">
+<style>
+/* Reach Restraints theme (src/shared/theme/rrTheme.ts in the Reach frontend) */
+:root{
+  --primary:#bd8ae6;--primary-dark:#8460a1;
+  --paper:#1c1d20;--bg:#181818;--text:#fdfcfd;--text-2:#a4a4a4;--divider:rgba(255,255,255,.1);
+  --success:#2ec48e;--error:#ff5d5d;--warning:#ff9f43;--info:#4fb3ff;
+  /* Calendar: one hue (the primary), dark to light by how long the day was locked */
+  --l0:rgba(255,255,255,.06);
+  --l1:color-mix(in srgb,var(--primary) 28%,#232028);
+  --l2:color-mix(in srgb,var(--primary) 50%,#232028);
+  --l3:color-mix(in srgb,var(--primary) 75%,#232028);
+  --l4:var(--primary);
+  color-scheme:dark
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+/* Transparent inside Reach, so the tile's own card shows through; paper when opened on its own */
+body{background:transparent;color:var(--text);font:400 14px/1.5 "Poppins",system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased;overflow:hidden}
+body.standalone{background:var(--paper);overflow:auto}
+main{height:100%;display:flex;flex-direction:column;gap:10px;padding:4px 8px 6px;max-width:960px;margin:0 auto}
+body.standalone main{height:auto;min-height:100%;padding:20px}
+body.standalone .cal{flex:0 0 150px}
+
+.top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;min-height:26px}
+.summary{margin:0;font-size:12px;color:var(--text-2)}
+/* Period chips, in the RrStatusPill look without the dot */
+.years{display:flex;gap:4px;margin-left:auto;overflow-x:auto;scrollbar-width:none;max-width:100%}
+.years::-webkit-scrollbar{display:none}
+/* Not enough room for the summary next to the period chips; the stats say the same */
+@media (max-width:719px){.top:has(.years:not([hidden])) .summary{display:none}}
+.years[hidden]{display:none}
+.chip{--c:var(--text-2);flex:none;padding:2px 9px;border-radius:999px;background:color-mix(in srgb,var(--c) 10%,transparent);border:1px solid color-mix(in srgb,var(--c) 30%,transparent);color:var(--c);font:600 11px/1.5 "Poppins",system-ui,sans-serif;letter-spacing:.04em;white-space:nowrap;cursor:pointer}
+.chip:hover{--c:var(--text)}
+.chip[aria-pressed=true]{--c:var(--primary)}
+.chip:focus-visible{outline:2px solid var(--text);outline-offset:1px}
+.summary b{color:var(--text);font-weight:500}
+
+/* RrStatusPill */
+.pill{--c:var(--primary);display:inline-flex;align-items:center;gap:8px;padding:4px 11px;border-radius:999px;background:color-mix(in srgb,var(--c) 12%,transparent);border:1px solid color-mix(in srgb,var(--c) 35%,transparent);color:var(--c);font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;white-space:nowrap}
+.pill::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}
+.pill.pulse::before{animation:pulse 1.6s ease-out infinite}
+.pill[data-accent=secondary]{--c:var(--text-2)}
+.pill[hidden]{display:none}
+@keyframes pulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--c) 40%,transparent)}70%{box-shadow:0 0 0 8px transparent}100%{box-shadow:0 0 0 0 transparent}}
+@media (prefers-reduced-motion:reduce){.pill.pulse::before{animation:none}}
+
+/* Stat tiles */
+.stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.stat{padding:6px 10px;border-radius:8px;background:rgba(255,255,255,.04);border:1px solid var(--divider);min-width:0}
+.stat b{display:block;font-size:17px;font-weight:600;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stat span{display:block;font-size:11px;color:var(--text-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stat.hot b{color:var(--primary)}
+
+/* Calendar */
+.cal{flex:1 1 auto;min-height:0;position:relative;display:flex;align-items:center;justify-content:center}
+.cal svg{display:block;overflow:visible;outline:none;border-radius:4px}
+.cal svg:focus-visible{box-shadow:0 0 0 2px var(--text)}
+.cal text{fill:var(--text-2);font:400 10px "Poppins",system-ui,sans-serif}
+.cal rect{rx:2px}
+.l0{fill:var(--l0)}.l1{fill:var(--l1)}.l2{fill:var(--l2)}.l3{fill:var(--l3)}.l4{fill:var(--l4)}
+.nd{fill:transparent;stroke:rgba(255,255,255,.07);stroke-width:1}
+.today{stroke:var(--text);stroke-width:1.5}
+.cursor{fill:none;stroke:var(--text);stroke-width:2;pointer-events:none}
+.msg{margin:0;font-size:13px;color:var(--text-2);text-align:center}
+.msg.err{color:var(--error)}
+
+.foot{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:11px;color:var(--text-2);min-height:16px}
+.foot p{margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.legend{display:flex;align-items:center;gap:3px;flex:none}
+.legend i{width:10px;height:10px;border-radius:2px;display:inline-block}
+.legend span{margin:0 3px}
+
+.tip{position:fixed;z-index:2;pointer-events:none;background:#2b2c31;border:1px solid var(--divider);border-radius:6px;padding:5px 9px;font-size:12px;line-height:1.4;box-shadow:0 4px 16px rgba(0,0,0,.45);white-space:nowrap;transform:translate(-50%,calc(-100% - 8px))}
+.tip b{font-weight:600}
+.tip span{color:var(--text-2)}
+.tip[hidden]{display:none}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* Narrow tiles (phones show square tiles): two by two stats */
+@media (max-width:519px){.stats{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.stat{padding:4px 8px}.stat b{font-size:15px}.summary{display:none}}
+/* Short tiles: drop what the calendar can do without */
+@media (max-height:239px){.summary,.foot p{display:none}.stat b{font-size:15px}.stat{padding:3px 8px}main{gap:6px}}
+@media (max-height:179px){.stats,.foot{display:none}}
+</style>
+</head>
+<body>
+<main>
+  <div class="top">
+    <span class="pill" id="pill" hidden></span>
+    <p class="summary" id="summary"></p>
+    <div class="years" id="years" role="group" aria-label="Period" hidden></div>
+  </div>
+  <section class="stats" id="stats" aria-label="Lock stats">
+    <div class="stat" id="s-cur"><b>–</b><span>Current streak</span></div>
+    <div class="stat"><b id="s-best">–</b><span>Longest streak</span></div>
+    <div class="stat"><b id="s-long">–</b><span>Longest lock</span></div>
+    <div class="stat"><b id="s-total">–</b><span id="s-total-label" title="Time locked in this period">Past year</span></div>
+    <div class="stat"><b id="s-all">–</b><span title="Time locked since the history starts">All time</span></div>
+  </section>
+  <div class="cal" id="cal"><p class="msg" id="msg">Connecting to Reach…</p></div>
+  <div class="foot">
+    <p id="note"></p>
+    <div class="legend" id="legend" aria-hidden="true"><span>Less</span><i style="background:var(--l0)"></i><i style="background:var(--l1)"></i><i style="background:var(--l2)"></i><i style="background:var(--l3)"></i><i style="background:var(--l4)"></i><span>More</span></div>
+  </div>
+</main>
+<div class="tip" id="tip" hidden role="status"></div>
+<script src="/reach-widget.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const demo = new URLSearchParams(location.search).has('demo'); // ?demo previews the page without Reach
+if (window.parent === window) document.body.classList.add('standalone');
+
+const DAY_MIN = 60;                       // a day counts towards a streak from one minute locked
+const LEVELS = [4, 12, 20].map(h => h * 3600); // under 4h, 4-12h, 12-20h, 20h+
+const GAP = 2, LABEL_W = 26, MONTH_H = 14, MAX_CELL = 16, MIN_CELL = 7;
+let session = null, connecting = null, data = null, model = null, cursor = null;
+let period = 'past'; // 'past' (the 53 weeks up to today) or a calendar year, e.g. 2025
+
+// ---- Formatting --------------------------------------------------------------------------------------------------
+const fmt = s => {
+  s = Math.max(0, Math.round(s));
+  if (s < 60) return s ? '<1m' : '0m';
+  const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
+  return (d ? [d + 'd', h && h + 'h'] : h ? [h + 'h', m && m + 'm'] : [m + 'm']).filter(Boolean).join(' ');
+};
+const days = n => n === 1 ? '1 day' : n + ' days';
+const keyOf = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const midnight = d => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n); // DST-safe
+const longDate = d => d.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+const level = s => s < DAY_MIN ? 0 : s < LEVELS[0] ? 1 : s < LEVELS[1] ? 2 : s < LEVELS[2] ? 3 : 4;
+
+// ---- From sessions to days ---------------------------------------------------------------------------------------
+// Sessions on several locks can overlap; time is counted once. Days are the viewer's own days (local time zone).
+function build(d) {
+  const now = Date.now();
+  const iv = d.sessions
+    .map(s => [Date.parse(s.start), Math.min(s.end ? Date.parse(s.end) : now, now), s])
+    .filter(([a, b]) => b > a)
+    .sort((x, y) => x[0] - y[0]);
+  const merged = [];
+  for (const [a, b] of iv) {
+    const last = merged[merged.length - 1];
+    if (last && a <= last[1]) last[1] = Math.max(last[1], b); else merged.push([a, b]);
+  }
+  const perDay = new Map();
+  for (const [a, b] of merged) {
+    for (let t = a; t < b;) {
+      const day = new Date(t), next = addDays(midnight(day), 1).getTime(), end = Math.min(b, next);
+      const k = keyOf(day);
+      perDay.set(k, (perDay.get(k) || 0) + (end - t) / 1000);
+      t = end;
+    }
+  }
+  const today = midnight(new Date());
+  const allTotal = merged.reduce((sum, [a, b]) => sum + (b - a), 0) / 1000;
+  const longest = iv.reduce((best, [a, b, s]) => (b - a > best.ms ? { ms: b - a, s } : best), { ms: 0, s: null });
+
+  // Current streak: today if locked today, otherwise it is still alive from yesterday
+  const on = d => (perDay.get(keyOf(d)) || 0) >= DAY_MIN;
+  let cur = 0, day = on(today) ? today : addDays(today, -1);
+  while (on(day)) { cur++; day = addDays(day, -1); }
+  let best = 0, run = 0;
+  const first = merged.length ? midnight(new Date(merged[0][0])) : today;
+  for (let x = first; x <= today; x = addDays(x, 1)) {
+    if (on(x)) { run++; best = Math.max(best, run); } else run = 0;
+  }
+  const years = [...new Set([...perDay.keys()].map(k => +k.slice(0, 4)))].sort((a, b) => b - a);
+  const running = d.sessions.filter(s => !s.end);
+  return {
+    perDay, merged, today, allTotal, best, cur, longest, years,
+    running: running.length ? running.reduce((a, b) => (Date.parse(a.start) < Date.parse(b.start) ? a : b)) : null,
+    trackedFrom: d.mode === 'tracking' && d.trackingSince ? midnight(new Date(d.trackingSince)) : null,
+  };
+}
+
+// The days a period covers: the 53 weeks up to today, or Jan 1 to Dec 31 of a year (up to today)
+function range(m, p) {
+  if (p === 'past') {
+    const end = m.today;
+    return { start: addDays(addDays(end, -end.getDay()), -52 * 7), end, label: 'in the past year', full: false };
+  }
+  const end = new Date(p, 11, 31);
+  return { start: new Date(p, 0, 1), end: end > m.today ? m.today : end, label: 'in ' + p, full: true };
+}
+
+// Time locked and days locked within a period
+function periodStats(m, r) {
+  const from = r.start.getTime(), to = addDays(r.end, 1).getTime();
+  const total = m.merged.reduce((sum, [a, b]) => sum + Math.max(0, Math.min(b, to) - Math.max(a, from)), 0) / 1000;
+  let lockedDays = 0;
+  for (let x = r.start; x <= r.end; x = addDays(x, 1)) if ((m.perDay.get(keyOf(x)) || 0) >= DAY_MIN) lockedDays++;
+  return { total, lockedDays };
+}
+
+function renderYears(m) {
+  if (period !== 'past' && !m.years.includes(period)) period = 'past';
+  const el = $('years');
+  const options = [['past', 'Past year'], ...m.years.map(y => [y, String(y)])];
+  el.hidden = m.years.length < 1;
+  el.innerHTML = options.map(([v, t]) =>
+    `<button type="button" class="chip" data-p="${v}" aria-pressed="${v === period}">${t}</button>`).join('');
+}
+$('years').addEventListener('click', e => {
+  const p = e.target.closest('.chip')?.dataset.p;
+  if (!p) return;
+  period = p === 'past' ? 'past' : +p;
+  cursor = null;
+  render();
+  $('years').querySelector('[aria-pressed=true]')?.focus();
+});
+
+// ---- Rendering ---------------------------------------------------------------------------------------------------
+function render() {
+  if (!data) return;
+  model = build(data);
+  const m = model;
+  renderYears(m);
+  const r = m.range = range(m, period);
+  const p = m.period = periodStats(m, r);
+  const pill = $('pill');
+  pill.hidden = false;
+  if (m.running) { pill.textContent = 'Locked'; pill.dataset.accent = 'primary'; pill.classList.add('pulse'); }
+  else { pill.textContent = 'Unlocked'; pill.dataset.accent = 'secondary'; pill.classList.remove('pulse'); }
+  $('summary').innerHTML = m.running
+    ? `Locked for <b>${fmt((Date.now() - Date.parse(m.running.start)) / 1000)}</b> · ${days(p.lockedDays)} locked ${r.label}`
+    : `<b>${days(p.lockedDays)}</b> locked ${r.label}`;
+  $('s-cur').querySelector('b').textContent = days(m.cur);
+  $('s-cur').classList.toggle('hot', m.cur > 0);
+  $('s-best').textContent = days(m.best);
+  $('s-long').textContent = m.longest.ms ? fmt(m.longest.ms / 1000) : '–';
+  $('s-long').parentElement.title = m.longest.s?.lock ? `On ${m.longest.s.lock}` : '';
+  $('s-total').textContent = fmt(p.total);
+  $('s-total-label').textContent = r.full ? `In ${period}` : 'Past year';
+  $('s-all').textContent = fmt(m.allTotal);
+  $('note').textContent = m.trackedFrom ? `Tracking since ${m.trackedFrom.toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' })}` : '';
+  drawCalendar();
+}
+
+function drawCalendar() {
+  const box = $('cal'), m = model;
+  const W = box.clientWidth, H = box.clientHeight;
+  if (!W || !H) return;
+  const r = m.range;
+  const lastDay = r.full ? new Date(period, 11, 31) : r.end; // a past year keeps its full width
+  const lastSunday = addDays(lastDay, -lastDay.getDay());
+  const firstSunday = addDays(r.start, -r.start.getDay());
+  const periodWeeks = Math.round((lastSunday - firstSunday) / (7 * 864e5)) + 1; // 53, sometimes 54
+  const fitH = Math.floor((H - MONTH_H) / 7) - GAP;
+  let cell = Math.min(MAX_CELL, fitH, Math.floor((W - LABEL_W) / periodWeeks) - GAP);
+  let weeks = periodWeeks;
+  if (cell < MIN_CELL) { // too narrow for the whole period: keep the cells readable and show its last weeks
+    cell = Math.max(MIN_CELL, Math.min(MAX_CELL, fitH));
+    weeks = Math.min(periodWeeks, Math.max(4, Math.floor((W - LABEL_W + GAP) / (cell + GAP))));
+  }
+  const step = cell + GAP;
+  // Cut short, the grid ends with the week of the last day shown (today in the current year)
+  const endSunday = weeks < periodWeeks ? addDays(r.end, -r.end.getDay()) : lastSunday;
+  const start = addDays(endSunday, -(weeks - 1) * 7);
+  const cells = [];
+  let svg = '', lastLabelCol = -9;
+  for (let w = 0; w < weeks; w++) {
+    for (let dow = 0; dow < 7; dow++) {
+      const date = addDays(start, w * 7 + dow);
+      if (date > r.end) break;
+      if (date < r.start) continue;
+      // Month names over the first week that starts in that month, as on GitHub
+      if (dow === 0 && date.getDate() <= 7 && w - lastLabelCol >= 3 && w < weeks - 1) {
+        svg += `<text x="${LABEL_W + w * step}" y="10">${date.toLocaleDateString([], { month: 'short' })}</text>`;
+        lastLabelCol = w;
+      }
+      const secs = m.perDay.get(keyOf(date)) || 0;
+      const untracked = m.trackedFrom && date < m.trackedFrom && !secs;
+      const cls = (untracked ? 'nd' : 'l' + level(secs)) + (date.getTime() === m.today.getTime() ? ' today' : '');
+      const x = LABEL_W + w * step, y = MONTH_H + dow * step;
+      cells.push({ date, secs, untracked, x, y });
+      svg += `<rect class="${cls}" x="${x}" y="${y}" width="${cell}" height="${cell}" data-i="${cells.length - 1}"/>`;
+    }
+  }
+  [[1, 'Mon'], [3, 'Wed'], [5, 'Fri']].forEach(([dow, t]) => {
+    if (cell >= 9) svg += `<text x="0" y="${MONTH_H + dow * step + cell - 1}">${t}</text>`;
+  });
+  const width = LABEL_W + weeks * step - GAP, height = MONTH_H + 7 * step - GAP;
+  const summary = `Lock calendar ${r.full ? 'for ' + period : 'for the past year'}, ${weeks} weeks. ${days(m.period.lockedDays)} locked ${r.label}, current streak ${days(m.cur)}, longest streak ${days(m.best)}. Use the arrow keys to read each day.`;
+  box.innerHTML = `<svg id="svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" tabindex="0" role="img" aria-label="${summary}">${svg}<rect class="cursor" id="cursor" width="${cell + 2}" height="${cell + 2}" visibility="hidden"/></svg>`;
+  model.cells = cells; model.cell = cell;
+  if (cursor !== null) moveCursor(Math.min(cursor, cells.length - 1), false);
+}
+
+// ---- Hover, touch and keyboard -----------------------------------------------------------------------------------
+function tip(i, rect) {
+  const c = model.cells[i], el = $('tip');
+  if (!c) { el.hidden = true; return; }
+  const what = c.untracked ? '<span>Not tracked yet</span>' : c.secs >= 60 ? `<b>${fmt(c.secs)} locked</b>` : '<span>Not locked</span>';
+  el.innerHTML = `${what}<br><span>${longDate(c.date)}</span>`;
+  el.hidden = false;
+  const r = rect.getBoundingClientRect();
+  const half = el.offsetWidth / 2;
+  el.style.left = Math.min(innerWidth - half - 4, Math.max(half + 4, r.left + r.width / 2)) + 'px';
+  el.style.top = Math.max(el.offsetHeight + 12, r.top) + 'px';
+  if (r.top < el.offsetHeight + 12) el.style.top = (r.bottom + el.offsetHeight + 16) + 'px';
+}
+function moveCursor(i, show = true) {
+  cursor = Math.max(0, Math.min(model.cells.length - 1, i));
+  const c = model.cells[cursor], cur = $('cursor');
+  cur.setAttribute('x', c.x - 1); cur.setAttribute('y', c.y - 1); cur.setAttribute('visibility', 'visible');
+  if (show) tip(cursor, cur);
+}
+const cal = $('cal');
+cal.addEventListener('pointerover', e => { const i = e.target.dataset?.i; if (i !== undefined) tip(+i, e.target); });
+cal.addEventListener('pointerout', e => { if (e.target.dataset?.i !== undefined && document.activeElement?.id !== 'svg') $('tip').hidden = true; });
+cal.addEventListener('pointerdown', e => { const i = e.target.dataset?.i; if (i !== undefined) tip(+i, e.target); }); // touch
+cal.addEventListener('keydown', e => {
+  if (!model?.cells?.length) return;
+  const d = { ArrowUp: -1, ArrowDown: 1, ArrowLeft: -7, ArrowRight: 7, Home: -1e4, End: 1e4 }[e.key];
+  if (d === undefined) return;
+  e.preventDefault();
+  moveCursor((cursor ?? model.cells.length - 1) + d);
+});
+cal.addEventListener('focusin', () => moveCursor(cursor ?? model.cells.length - 1));
+cal.addEventListener('focusout', () => { $('tip').hidden = true; $('cursor')?.setAttribute('visibility', 'hidden'); });
+new ResizeObserver(() => model && drawCalendar()).observe(cal);
+
+// ---- Talking to our backend --------------------------------------------------------------------------------------
+async function api(path, body, auth, retried) {
+  if (demo) return mock();
+  const r = await fetch(path, {
+    method: body ? 'POST' : 'GET',
+    headers: { ...(body && { 'Content-Type': 'application/json' }), ...(auth && { Authorization: 'Bearer ' + session }) },
+    body: body && JSON.stringify(body),
+  });
+  const j = await r.json().catch(() => ({}));
+  // Our session or the Reach session behind it ended (Reach ends idle sessions after 30 minutes): get a new widget token and try once more
+  if (r.status === 401 && auth && !retried) { await connect(); return api(path, body, auth, true); }
+  if (!r.ok) throw Object.assign(new Error(j.error || 'Something went wrong.'), { status: r.status, data: j });
+  return j;
+}
+
+// Made-up locks since early 2024 for ?demo
+let demoData = null;
+function mock() {
+  if (!demoData) {
+    let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const sessions = [], now = Date.now(), names = ['Daily cage', 'Weekend lock', 'Long haul'];
+    let t = new Date(2024, 0, 3, 20).getTime();
+    while (t < now) {
+      const len = (rnd() < .2 ? 24 + rnd() * 96 : 2 + rnd() * 14) * 3600e3;
+      const end = t + len;
+      sessions.push({ lock: names[Math.floor(rnd() * 3)], start: new Date(t).toISOString(), end: end >= now ? null : new Date(end).toISOString() });
+      t = end + (rnd() < .3 ? (1 + rnd() * 4) * 864e5 : (1 + rnd() * 10) * 3600e3);
+    }
+    sessions[sessions.length - 1].end = null; // locked right now
+    demoData = { mode: 'history', trackingSince: null, sessions, now: new Date().toISOString() };
+  }
+  return Promise.resolve(demoData);
+}
+
+function show(d) { data = d; $('msg')?.remove(); render(); }
+function error(m) {
+  if (data) { $('note').textContent = m; return; }
+  $('cal').innerHTML = `<p class="msg err" role="alert">${m.replace(/</g, '&lt;')}</p>`;
+}
+
+// Trade a single-use widget token for a session with our backend. Also replaces a session that ended.
+async function start(token) {
+  const st = await api('/api/session', { token });
+  session = st.session || 'demo';
+  show(st);
+}
+
+// Ask Reach for a token. The SDK announces the widget and waits for Reach's answer by itself.
+function connect() {
+  connecting ||= (async () => {
+    let token;
+    try { ({ token } = await ReachWidget.getToken()); }
+    catch (e) { throw new Error(e.code ? e.message : 'Open this widget from your Reach dashboard.'); } // no code: Reach never answered
+    await start(token);
+  })().finally(() => { connecting = null; });
+  return connecting;
+}
+
+// A pinned tile stays open for hours: fetch new locks now and then, and redraw so a running lock keeps growing
+async function refresh() {
+  if (demo || !session) return;
+  try { show(await api('/api/history', null, true)); } catch (e) { error(e.message); }
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+setInterval(() => { if (!document.hidden) refresh(); }, 5 * 60e3);
+setInterval(() => { if (!document.hidden && data && document.activeElement?.id !== 'svg') render(); }, 60e3);
+
+if (demo) start('demo');
+else connect().then(() => ReachWidget.resize(300), e => error(e.message));
+</script>
+</body>
+</html>

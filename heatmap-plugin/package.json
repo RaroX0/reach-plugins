@@ -1,0 +1,12 @@
+{
+  "name": "reach-heatmap-plugin",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Lock Streaks, a Reach Restraints dashboard plugin: a calendar heatmap of locked time with streaks and stats.",
+  "main": "server.js",
+  "engines": { "node": ">=20.6" },
+  "scripts": {
+    "start": "node --env-file=.env server.js",
+    "dev": "node --env-file=.env --watch server.js"
+  }
+}
