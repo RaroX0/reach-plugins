@@ -1,11 +1,12 @@
 # Reach Restraints plugins
 
-Two plugins for Reach Restraints, each a zero-dependency Node server:
+Plugins for Reach Restraints, each a zero-dependency Node server:
 
 - `dice-plugin/`: D20 Time Roll (lock plugin)
 - `heatmap-plugin/`: Lock Streaks (dashboard plugin)
+- `hygiene-buzz-plugin/`: Hygiene Buzz (lock plugin that also goes on the wearer's account, for their toys)
 
-`render.yaml` deploys both to Render's free tier as two web services.
+`render.yaml` deploys them to Render's free tier, one web service each.
 
 ## Deploy on Render
 

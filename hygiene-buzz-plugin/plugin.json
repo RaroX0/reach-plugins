@@ -1,0 +1,9 @@
+{
+  "name": "Hygiene Buzz",
+  "description": "Pick a vibration pattern and start a hygiene unlock from the lock. While the hygiene unlock runs, the wearer's Intiface toys buzz with that pattern. Add it to the lock and to the wearer's own account.",
+  "scopes": ["install:lock", "widget:show", "lock:read", "lock:hygiene", "device:read", "device:control"],
+  "widgetUrl": "https://reach-hygiene-buzz-plugin.onrender.com/widget",
+  "iconUrl": "https://reach-hygiene-buzz-plugin.onrender.com/icon.svg",
+  "supportUrl": null,
+  "privacyUrl": null
+}

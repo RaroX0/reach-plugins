@@ -1,4 +1,4 @@
-# Render Blueprint: both Reach plugins as free web services.
+# Render Blueprint: the Reach plugins as free web services.
 # New > Blueprint in Render, pick this repo, and paste each PLUGIN_TOKEN when asked.
 services:
   - type: web
@@ -46,3 +46,23 @@ services:
         value: "5"
       - key: INCLUDE_TEST_LOCKS
         value: "false"
+
+  - type: web
+    name: reach-hygiene-buzz-plugin
+    runtime: node
+    plan: free
+    rootDir: hygiene-buzz-plugin
+    buildCommand: npm install --omit=dev
+    startCommand: node server.js
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: PLUGIN_TOKEN
+        sync: false
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: REACH_API_BASE
+        value: https://plugins.rayoflight.dev
+      - key: WATCH_SECONDS
+        value: "20"

@@ -1,0 +1,12 @@
+{
+  "name": "reach-hygiene-buzz-plugin",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Hygiene Buzz: start a hygiene unlock from the widget and buzz the wearer's Intiface toys while it runs.",
+  "main": "server.js",
+  "engines": { "node": ">=20.6" },
+  "scripts": {
+    "start": "node --env-file=.env server.js",
+    "dev": "node --env-file=.env --watch server.js"
+  }
+}

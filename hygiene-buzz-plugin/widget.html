@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Hygiene Buzz</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap">
+<style>
+/* Reach Restraints theme (src/shared/theme/rrTheme.ts in the Reach frontend) */
+:root{
+  --primary:#bd8ae6;--primary-dark:#8460a1;--on-primary:rgba(0,0,0,.87);
+  --paper:#1c1d20;--bg:#181818;--text:#fdfcfd;--text-2:#a4a4a4;--divider:rgba(255,255,255,.1);
+  --success:#2ec48e;--error:#ff5d5d;--warning:#ff9f43;--info:#4fb3ff;
+  color-scheme:dark
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+/* Transparent inside Reach, so the tile's own card shows through; paper when opened on its own */
+body{background:transparent;color:var(--text);font:400 14px/1.5 "Poppins",system-ui,-apple-system,"Segoe UI",sans-serif;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0);-webkit-font-smoothing:antialiased}
+body.standalone{background:var(--paper);min-height:100vh}
+main{max-width:420px;margin:0 auto;padding:16px;display:flex;flex-direction:column;gap:14px}
+[hidden]{display:none!important}
+
+.head{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:28px}
+.lock{margin:0;font-size:16px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* RrStatusPill */
+.pill{--c:var(--primary);display:inline-flex;align-items:center;gap:8px;padding:5px 12px;border-radius:999px;background:color-mix(in srgb,var(--c) 12%,transparent);border:1px solid color-mix(in srgb,var(--c) 35%,transparent);color:var(--c);font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;white-space:nowrap}
+.pill::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}
+.pill.pulse::before{animation:pulse 1.6s ease-out infinite}
+.pill[data-accent=success]{--c:var(--success)}.pill[data-accent=error]{--c:var(--error)}.pill[data-accent=warning]{--c:var(--warning)}.pill[data-accent=info]{--c:var(--info)}.pill[data-accent=secondary]{--c:var(--text-2)}
+@keyframes pulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--c) 40%,transparent)}70%{box-shadow:0 0 0 8px transparent}100%{box-shadow:0 0 0 0 transparent}}
+
+/* The pattern, drawn as it will feel */
+.scope{position:relative;height:84px;border:1px solid var(--divider);border-radius:10px;background:linear-gradient(180deg,#221d2a,#1c1b20);overflow:hidden}
+.scope canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.scope .now{position:absolute;top:8px;right:10px;font-size:11px;font-weight:600;color:var(--text-2);letter-spacing:.04em}
+.scope.live{border-color:color-mix(in srgb,var(--success) 45%,transparent)}
+.scope.live .now{color:var(--success)}
+
+.label{margin:0 0 6px;font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--text-2);display:flex;justify-content:space-between}
+.label b{color:var(--text);font-weight:600;letter-spacing:0;text-transform:none}
+
+/* Choices: MUI toggle buttons */
+.choices{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px}
+.choices button{font:500 12px/1.4 "Poppins",system-ui,sans-serif;color:var(--text-2);background:transparent;border:1px solid var(--divider);border-radius:8px;padding:8px 2px;cursor:pointer;transition:background-color .2s,border-color .2s,color .2s;min-width:0}
+.choices button:hover{background:rgba(255,255,255,.05)}
+.choices button[aria-pressed=true]{color:var(--primary);border-color:color-mix(in srgb,var(--primary) 60%,transparent);background:color-mix(in srgb,var(--primary) 14%,transparent)}
+.choices button svg{display:block;margin:0 auto 3px;width:30px;height:14px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:20px;margin:0;background:transparent;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:linear-gradient(90deg,var(--primary) var(--fill,60%),rgba(189,138,230,.24) var(--fill,60%))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:var(--primary);margin-top:-6px;box-shadow:0 1px 3px rgba(0,0,0,.4)}
+input[type=range]::-moz-range-track{height:4px;border-radius:2px;background:rgba(189,138,230,.24)}
+input[type=range]::-moz-range-progress{height:4px;border-radius:2px;background:var(--primary)}
+input[type=range]::-moz-range-thumb{width:16px;height:16px;border:0;border-radius:50%;background:var(--primary)}
+
+/* Toy line */
+.toys{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:10px;background:rgba(255,255,255,.04);font-size:13px;color:var(--text-2)}
+.toys .dot{flex:none;width:8px;height:8px;border-radius:50%;margin-top:6px;background:var(--text-2)}
+.toys[data-s=ready] .dot{background:var(--success)}
+.toys[data-s=no-account] .dot,.toys[data-s=unreachable] .dot,.toys[data-s=no-toy] .dot,.toys[data-s=no-consent] .dot{background:var(--warning)}
+.toys[data-s=busy] .dot{background:var(--info)}
+.toys b{color:var(--text);font-weight:500}
+
+.actions{display:flex;gap:8px}
+/* MUI contained / outlined buttons */
+.btn{flex:1;font:500 14px/1.75 "Poppins",system-ui,sans-serif;letter-spacing:.02857em;text-transform:uppercase;color:var(--on-primary);background:var(--primary);border:1px solid transparent;border-radius:4px;padding:7px 16px;cursor:pointer;box-shadow:0 3px 1px -2px rgba(0,0,0,.2),0 2px 2px 0 rgba(0,0,0,.14),0 1px 5px 0 rgba(0,0,0,.12);transition:background-color .25s,box-shadow .25s}
+.btn:hover:not(:disabled){background:var(--primary-dark)}
+.btn.ghost{flex:0 0 auto;color:var(--primary);background:transparent;border-color:color-mix(in srgb,var(--primary) 50%,transparent);box-shadow:none}
+.btn.ghost:hover:not(:disabled){background:color-mix(in srgb,var(--primary) 8%,transparent)}
+.btn:disabled{color:rgba(255,255,255,.3);background:rgba(255,255,255,.12);border-color:transparent;box-shadow:none;cursor:default}
+.btn.ghost:disabled{background:transparent;border-color:rgba(255,255,255,.12)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--text);outline-offset:2px}
+
+#note{margin:0;font-size:13px;color:var(--text-2)}
+#note:empty{display:none}
+#err{margin:0;color:var(--error);font-size:13px}
+#err:empty{display:none}
+@media (prefers-reduced-motion:reduce){.pill.pulse::before{animation:none}}
+/* Dashboard tiles are short */
+@media (max-height:260px){main{padding:10px 12px;gap:8px}}
+</style>
+</head>
+<body>
+<main>
+  <div class="head">
+    <p class="lock" id="lock">Hygiene Buzz</p>
+    <span class="pill" id="pill" hidden></span>
+  </div>
+
+  <div id="controls" hidden>
+    <div class="scope" id="scope"><canvas id="wave" aria-hidden="true"></canvas><span class="now" id="now"></span></div>
+  </div>
+
+  <div id="pickers" hidden>
+    <p class="label">Pattern</p>
+    <div class="choices" id="types" role="group" aria-label="Pattern">
+      <button data-v="constant"><svg viewBox="0 0 30 14"><path d="M2 4H28"/></svg>Steady</button>
+      <button data-v="pulse"><svg viewBox="0 0 30 14"><path d="M2 12V3H9V12H16V3H23V12H28"/></svg>Pulse</button>
+      <button data-v="wave"><svg viewBox="0 0 30 14"><path d="M2 12C6 12 6 2 9.5 2S13 12 16.5 12 20 2 23.5 2 26 9 28 12"/></svg>Wave</button>
+      <button data-v="ramp"><svg viewBox="0 0 30 14"><path d="M2 12L14 2V12L26 2V12"/></svg>Climb</button>
+      <button data-v="random"><svg viewBox="0 0 30 14"><path d="M2 9H7V3H12V11H17V6H22V2H26V8H28"/></svg>Random</button>
+    </div>
+  </div>
+
+  <div id="strength" hidden>
+    <p class="label"><span>Strength</span><b id="ival">60%</b></p>
+    <input type="range" id="intensity" min="5" max="100" step="5" value="60" aria-label="Strength">
+  </div>
+
+  <div id="tempo" hidden>
+    <p class="label">Speed</p>
+    <div class="choices" id="speeds" role="group" aria-label="Speed">
+      <button data-v="slow">Slow</button>
+      <button data-v="medium">Medium</button>
+      <button data-v="fast">Fast</button>
+    </div>
+  </div>
+
+  <div class="toys" id="toys" hidden><span class="dot"></span><span id="toytext"></span></div>
+
+  <div class="actions" id="actions" hidden>
+    <button class="btn ghost" id="preview" disabled>Preview</button>
+    <button class="btn" id="start" disabled>Start hygiene unlock</button>
+  </div>
+
+  <p id="note" aria-live="polite"></p>
+  <p id="err" role="alert"></p>
+</main>
+<script src="/reach-widget.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const query = new URLSearchParams(location.search);
+const demo = query.has('demo'); // ?demo previews the page without Reach
+const embedded = window.parent !== window;
+if (!embedded) document.body.classList.add('standalone');
+
+const PERIOD = { slow: 12, medium: 6, fast: 3 };
+let session = null, connecting = null, st = null, busy = false, saveTimer = 0, previewUntil = 0;
+let pattern = { type: 'pulse', intensity: 60, speed: 'medium' };
+const t0 = Date.now();
+
+const fmt = s => {
+  s = Math.max(0, Math.round(s));
+  const p = [[86400, 'd'], [3600, 'h'], [60, 'm']].map(([n, u]) => { const v = Math.floor(s / n); s %= n; return v && v + u; }).filter(Boolean);
+  if (!p.length || (p.length < 2 && s)) p.push(s + 's');
+  return p.slice(0, 2).join(' ');
+};
+
+// The same curves the server sends to the toy
+function levelAt(p, t) {
+  const period = PERIOD[p.speed], x = (t % period) / period, max = p.intensity;
+  switch (p.type) {
+    case 'constant': return max;
+    case 'pulse': return x < 0.5 ? max : 0;
+    case 'wave': return max * (0.5 - 0.5 * Math.cos(2 * Math.PI * x));
+    case 'ramp': return Math.max(1, max * x);
+    case 'random': { const step = Math.floor(t / (period / 3)); const r = Math.abs(Math.sin(step * 12.9898) * 43758.5453) % 1; return max * (0.2 + 0.8 * r); }
+  }
+  return 0;
+}
+
+async function api(path, body, auth, retried) {
+  if (demo) return mock(path, body);
+  const r = await fetch(path, {
+    method: body ? 'POST' : 'GET',
+    headers: { ...(body && { 'Content-Type': 'application/json' }), ...(auth && { Authorization: 'Bearer ' + session }) },
+    body: body && JSON.stringify(body),
+  });
+  const j = await r.json().catch(() => ({}));
+  // Our session or the Reach session behind it ended: get a new widget token and try once more
+  if (r.status === 401 && auth && !retried) { await connect(); return api(path, body, auth, true); }
+  if (!r.ok) throw Object.assign(new Error(j.error || 'Something went wrong.'), { status: r.status, data: j });
+  return j;
+}
+
+const demoState = { role: 'WEARER', pattern, vibrating: false, toys: { status: 'ready', devices: ['Lovense Hush'] },
+  lock: { name: 'Weekend lock', hasSession: true, isChaster: false, hygieneEnabled: true, hygieneActive: false, nextHygieneAt: null, hygieneSeconds: 900 } };
+function mock(path, body) {
+  if (path === '/api/start') { demoState.lock.hygieneActive = true; demoState.vibrating = true; }
+  if (body?.pattern) demoState.pattern = body.pattern;
+  return Promise.resolve(JSON.parse(JSON.stringify(demoState)));
+}
+
+function apply(next, keepPattern) {
+  st = { ...st, ...next };
+  if (next.pattern && !keepPattern) pattern = next.pattern;
+  render();
+}
+
+function pill(text, accent, pulse) {
+  const el = $('pill');
+  el.hidden = !text; el.textContent = text || ''; el.dataset.accent = accent || 'primary'; el.classList.toggle('pulse', !!pulse);
+}
+
+const TOY_TEXT = {
+  'no-account': 'To reach your toys, the wearer also adds Hygiene Buzz to their own account: <b>Plugins &gt; Hygiene Buzz &gt; Add to my account</b>.',
+  'no-consent': 'Accept the plugin’s device permissions on your account to let it reach your toys.',
+  unreachable: 'No toys in reach. The wearer keeps Reach open with <b>Intiface Central connected</b> and <b>plugin control</b> switched on in Settings &gt; Device control.',
+  'no-toy': 'Intiface is connected, but it has no vibrator.',
+  busy: 'A remote session is driving the toys right now.',
+  unknown: 'Couldn’t check the toys just now.',
+};
+
+function render() {
+  const lock = st?.lock, toys = st?.toys, account = !!st?.account;
+  const ready = !!st && (session || demo);
+  $('controls').hidden = $('pickers').hidden = $('strength').hidden = $('tempo').hidden = $('actions').hidden = !ready || account;
+  $('toys').hidden = !ready;
+  if (!ready) { $('note').textContent = connecting ? 'Connecting to Reach…' : ''; return; }
+
+  if (toys) {
+    $('toys').dataset.s = toys.status;
+    $('toytext').innerHTML = toys.status === 'ready'
+      ? `<b>${toys.devices.map(n => n.replace(/[<&]/g, '')).join(', ')}</b> ${st.vibrating ? 'is buzzing.' : 'is ready.'}`
+      : TOY_TEXT[toys.status] || TOY_TEXT.unknown;
+  }
+  if (account) {
+    $('lock').textContent = 'Hygiene Buzz';
+    pill(toys?.status === 'ready' ? 'Toys ready' : 'No toys', toys?.status === 'ready' ? 'success' : 'secondary');
+    $('note').textContent = 'This is the half that reaches your toys. Pick the pattern and start a hygiene unlock from Hygiene Buzz on your lock.';
+    return;
+  }
+
+  $('lock').textContent = lock.name;
+  const wait = lock.nextHygieneAt ? (Date.parse(lock.nextHygieneAt) - Date.now()) / 1000 : 0;
+  let can = false, note = '';
+  if (lock.hygieneActive) { pill('Hygiene unlock', 'success', true); note = 'Open the box and finish the unlock in Reach. The buzzing stops when the hygiene unlock ends.'; }
+  else if (!lock.hasSession) { pill('Not locked', 'secondary'); note = 'The lock has no running session.'; }
+  else if (lock.isChaster) { pill('Chaster lock', 'secondary'); note = 'Chaster controls this lock, so a hygiene unlock can’t be started from here.'; }
+  else if (!lock.hygieneEnabled) { pill('Hygiene off', 'secondary'); note = 'Hygiene unlocks are not enabled on this lock.'; }
+  else if (wait > 0) { pill('Wait ' + fmt(wait), 'warning'); note = 'The next hygiene unlock can start in ' + fmt(wait) + '.'; }
+  else { pill('Ready', 'primary'); can = true; note = lock.hygieneSeconds ? `The hygiene unlock lasts ${fmt(lock.hygieneSeconds)}. The toy buzzes the whole time.` : ''; }
+  $('note').textContent = note;
+
+  $('start').disabled = busy || !can;
+  $('start').textContent = lock.hygieneActive ? 'Hygiene unlock running' : 'Start hygiene unlock';
+  $('preview').disabled = busy || lock.hygieneActive || toys?.status !== 'ready' || Date.now() < previewUntil;
+  for (const b of $('types').children) b.setAttribute('aria-pressed', b.dataset.v === pattern.type);
+  for (const b of $('speeds').children) b.setAttribute('aria-pressed', b.dataset.v === pattern.speed);
+  $('tempo').style.opacity = pattern.type === 'constant' ? .4 : 1;
+  $('intensity').value = pattern.intensity;
+  $('intensity').style.setProperty('--fill', ((pattern.intensity - 5) / 95 * 100) + '%');
+  $('ival').textContent = pattern.intensity + '%';
+  $('scope').classList.toggle('live', !!lock.hygieneActive || Date.now() < previewUntil);
+}
+
+// The scope: the pattern scrolling past, with a marker where the toy is now
+const canvas = $('wave'), g = canvas.getContext('2d');
+function draw() {
+  requestAnimationFrame(draw);
+  if (document.hidden || $('controls').hidden) return;
+  const w = canvas.clientWidth, h = canvas.clientHeight, dpr = window.devicePixelRatio || 1;
+  if (canvas.width !== Math.round(w * dpr)) { canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr); }
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.clearRect(0, 0, w, h);
+  const live = $('scope').classList.contains('live');
+  const t = (Date.now() - t0) / 1000, span = 14, pad = 12, base = h - pad, top = pad + 12;
+  const y = v => base - (v / 100) * (base - top);
+  g.beginPath();
+  for (let px = 0; px <= w; px += 2) { const v = levelAt(pattern, t + (px / w - .3) * span); px ? g.lineTo(px, y(v)) : g.moveTo(px, y(v)); }
+  const color = live ? '#2ec48e' : '#bd8ae6';
+  g.strokeStyle = color; g.lineWidth = 2; g.lineJoin = 'round'; g.stroke();
+  g.lineTo(w, base); g.lineTo(0, base); g.closePath();
+  const grad = g.createLinearGradient(0, top, 0, base);
+  grad.addColorStop(0, live ? 'rgba(46,196,142,.28)' : 'rgba(189,138,230,.28)'); grad.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = grad; g.fill();
+  const v = levelAt(pattern, t), x = w * .3;
+  g.strokeStyle = 'rgba(255,255,255,.18)'; g.lineWidth = 1; g.beginPath(); g.moveTo(x, pad); g.lineTo(x, base); g.stroke();
+  g.fillStyle = color; g.beginPath(); g.arc(x, y(v), 4.5, 0, 7); g.fill();
+  $('now').textContent = Math.round(v) + '%';
+}
+
+const setErr = m => { $('err').textContent = m || ''; };
+
+function choose(change) {
+  pattern = { ...pattern, ...change };
+  render();
+  clearTimeout(saveTimer); // saved shortly after the last change, so a running hygiene unlock follows the picker
+  saveTimer = setTimeout(() => api('/api/pattern', { pattern }, true).catch(e => setErr(e.message)), 400);
+}
+$('types').addEventListener('click', e => { const b = e.target.closest('button'); if (b) choose({ type: b.dataset.v }); });
+$('speeds').addEventListener('click', e => { const b = e.target.closest('button'); if (b) choose({ speed: b.dataset.v }); });
+$('intensity').addEventListener('input', e => choose({ intensity: +e.target.value }));
+
+async function act(path) {
+  if (busy) return;
+  busy = true; setErr(''); render();
+  clearTimeout(saveTimer);
+  try {
+    const res = await api(path, { pattern }, true);
+    if (path === '/api/preview') { previewUntil = Date.now() + 6000; setTimeout(render, 6100); }
+    apply(res, true);
+  } catch (e) { setErr(e.message); if (e.data?.toys) apply({ toys: e.data.toys }, true); }
+  finally { busy = false; render(); }
+}
+$('start').addEventListener('click', () => act('/api/start'));
+$('preview').addEventListener('click', () => act('/api/preview'));
+
+// Trade a single-use widget token for a session with our backend. Also replaces a session that ended.
+async function begin(token) {
+  const res = await api('/api/session', { token });
+  session = res.session || 'demo'; apply(res);
+}
+
+// Ask Reach for a token. The SDK announces the widget and waits for Reach's answer by itself.
+function connect() {
+  connecting ||= (async () => {
+    let token;
+    try { ({ token } = await ReachWidget.getToken()); }
+    catch (e) { throw new Error(e.code ? e.message : 'Open this widget from Reach.'); } // no code: Reach never answered
+    await begin(token);
+  })().finally(() => { connecting = null; });
+  return connecting;
+}
+
+// Keep up with the lock: a hygiene unlock ending, the wait running out, a toy connecting
+async function refresh() {
+  if (demo || !session || busy || document.hidden) return;
+  try { const res = await api('/api/state', null, true); if (!busy) { setErr(''); apply(res, true); } }
+  catch (e) { setErr(e.message); }
+}
+(function poll() { setTimeout(() => refresh().finally(poll), st?.lock?.hygieneActive ? 10e3 : 15e3); })();
+setInterval(() => { if (st?.lock?.nextHygieneAt && !document.hidden) render(); }, 1000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+
+requestAnimationFrame(draw);
+if (demo) begin('demo');
+else connect().then(() => ReachWidget.autoResize(), e => setErr(e.message)).finally(render);
+render();
+</script>
+</body>
+</html>
