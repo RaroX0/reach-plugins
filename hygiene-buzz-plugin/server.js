@@ -332,6 +332,33 @@ async function accountState(s) {
   }
 }
 
+// The dashboard tile's "Test buzz": six seconds of a pattern on the viewer's own toys, no lock involved
+const accountPreviews = new Set();
+async function previewAccount(res, s, pattern) {
+  if (accountPreviews.has(s.i)) return send(res, 200, { preview: true });
+  let v;
+  try { v = await vibrators(s.i); } catch (e) { return fail(res, e); }
+  const status = !v.connected ? 'unreachable' : v.busy ? 'busy' : !v.devices.length ? 'no-toy' : 'ready';
+  const toys = { status, devices: v.devices.map(d => d.name) };
+  if (status !== 'ready') return send(res, 409, { error: 'No toy to test on.', toys });
+  accountPreviews.add(s.i);
+  send(res, 200, { preview: true, toys });
+  const started = Date.now();
+  try {
+    while (Date.now() - started < 6000) {
+      const level = levelAt(pattern, (Date.now() - started) / 1000);
+      await Promise.all(v.devices.map(d => level > 0
+        ? reach('POST', `/v1/installations/${s.i}/devices/${d.index}/vibrate`, { body: { intensity: level, durationMs: 2500 } })
+        : reach('POST', `/v1/installations/${s.i}/devices/${d.index}/stop`)));
+      await new Promise(r => setTimeout(r, 1000));
+    }
+  } catch (e) { console.error(`[${s.i}] test buzz failed:`, e.code || e.status || '', e.message); }
+  finally {
+    accountPreviews.delete(s.i);
+    await Promise.all(v.devices.map(d => reach('POST', `/v1/installations/${s.i}/devices/${d.index}/stop`).catch(() => {})));
+  }
+}
+
 const send = (res, code, obj) => { res.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(obj)); };
 const fail = (res, e, extra) => { const [code, error, more] = explain(e); send(res, code, { error, ...more, ...extra }); };
 const readBody = req => new Promise((ok, no) => {
@@ -381,8 +408,8 @@ const routes = {
 
   // Feel the chosen pattern for a few seconds before starting
   'POST /api/preview': async (req, res, s) => {
-    if (!lockOnly(res, s)) return;
     const pattern = parsePattern((await readBody(req)).pattern);
+    if (!s.lock) return previewAccount(res, s, pattern || DEFAULT_PATTERN);
     if (pattern) { state[s.i] = { ...state[s.i], pattern }; save(); }
     try {
       const lock = await reach('GET', `/v1/installations/${s.i}/lock`, { session: s.rs });

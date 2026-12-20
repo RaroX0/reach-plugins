@@ -208,7 +208,9 @@ const TOY_TEXT = {
 function render() {
   const lock = st?.lock, toys = st?.toys, account = !!st?.account;
   const ready = !!st && (session || demo);
-  $('controls').hidden = $('pickers').hidden = $('strength').hidden = $('tempo').hidden = $('actions').hidden = !ready || account;
+  $('controls').hidden = $('pickers').hidden = $('strength').hidden = $('tempo').hidden = !ready || account;
+  $('actions').hidden = !ready;
+  $('start').hidden = account;
   $('toys').hidden = !ready;
   if (!ready) { $('note').textContent = connecting ? 'Connecting to Reach…' : ''; return; }
 
@@ -222,6 +224,8 @@ function render() {
     $('lock').textContent = 'Hygiene Buzz';
     pill(toys?.status === 'ready' ? 'Toys ready' : 'No toys', toys?.status === 'ready' ? 'success' : 'secondary');
     $('note').textContent = 'This is the half that reaches your toys. Pick the pattern and start a hygiene unlock from Hygiene Buzz on your lock.';
+    $('preview').textContent = 'Test buzz';
+    $('preview').disabled = busy || toys?.status !== 'ready' || Date.now() < previewUntil;
     return;
   }
 
