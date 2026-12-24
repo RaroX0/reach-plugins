@@ -4,10 +4,10 @@
 // Zero-dependency backend (Node 20+).
 // Run: npm start   (reads .env)   or   PLUGIN_TOKEN=rrplug_... SESSION_SECRET=... node server.js
 //
-// Reach never lets a lock installation reach devices (a lock has a wearer and a keyholder, so it does not say whose
-// devices are meant). So the plugin is added twice: to the lock (lock:read, lock:hygiene) and to the wearer's own
-// account (device:read, device:control). This server pairs the two: the account installation of the lock's wearer,
-// or else an account installation the lock installation was attached to.
+// The plugin is added to the lock only. Through that one installation it reads the lock, starts the hygiene unlock
+// and drives the devices of the lock's wearer (device:read, device:control reach the wearer on a lock installation).
+// A Reach server from before that change answers RR-PLUGIN-015 for devices on a lock; then this server falls back
+// to an installation on the wearer's own dashboard, if there is one.
 const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -114,7 +114,7 @@ function explain(e) {
   return [502, 'Reach didn’t accept that. Try again.'];
 }
 
-// ---- Installations: pairing a lock with the account that has the toys --------------------------------------------
+// ---- Installations: which one reaches the toys --------------------------------------------------------------------
 
 let installs = { at: 0, items: [] };
 
@@ -133,17 +133,30 @@ async function listInstallations(maxAgeMs = 30e3) {
 const usable = i => !i.disabledReason && !i.pluginSuspended;
 const isAccount = i => !i.lockId && !i.routineId;
 
-/** The account installation whose devices belong to a lock installation, or null when there is none yet. */
-async function deviceInstallation(lockInstallationId, wearerId, maxAgeMs) {
-  const accounts = (await listInstallations(maxAgeMs)).filter(i => isAccount(i) && usable(i) && (i.scopes || []).includes('device:control'));
+/** Only for a Reach server that refuses devices on a lock: the wearer's dashboard installation, or null. */
+async function dashboardInstallation(lockInstallationId, wearerId) {
+  const accounts = (await listInstallations()).filter(i => isAccount(i) && usable(i) && (i.scopes || []).includes('device:control'));
   return accounts.find(i => wearerId && i.installedBy === wearerId)
     || accounts.find(i => (i.linkedInstallationIds || []).includes(lockInstallationId))
     || null;
 }
 
-/** Vibrators of an account installation, as { connected, busy, devices: [{ index, name }] }. */
-async function vibrators(accountId) {
-  const d = await reach('GET', `/v1/installations/${accountId}/devices`);
+let lockDevicesRefused = false; // set once Reach answers RR-PLUGIN-015 for devices on a lock
+
+/** The wearer's vibrators for a lock installation, as { via, connected, busy, devices }; via is the installation to command. */
+async function lockVibrators(lockInstallationId, wearerId) {
+  if (!lockDevicesRefused) {
+    try { return { via: lockInstallationId, ...await vibrators(lockInstallationId) }; }
+    catch (e) { if (e.code !== 'RR-PLUGIN-015') throw e; lockDevicesRefused = true; }
+  }
+  const dash = await dashboardInstallation(lockInstallationId, wearerId);
+  if (!dash) return { via: null, connected: false, busy: false, devices: [] };
+  return { via: dash.id, ...await vibrators(dash.id) };
+}
+
+/** Vibrators an installation reaches, as { connected, busy, devices: [{ index, name }] }. */
+async function vibrators(installationId) {
+  const d = await reach('GET', `/v1/installations/${installationId}/devices`);
   return {
     connected: !!d.connected,
     busy: !!d.busy,
@@ -208,9 +221,9 @@ async function tick(r) {
 
   if (now - r.devAt >= DEVICE_POLL_MS || (!r.devs.length && now - r.devAt >= 5000)) {
     r.devAt = now;
-    r.account = (await deviceInstallation(r.i, r.wearerId))?.id || null;
-    let v = { connected: false, busy: false, devices: [] };
-    if (r.account) v = await vibrators(r.account).catch(() => v);
+    let v = { via: null, connected: false, busy: false, devices: [] };
+    v = await lockVibrators(r.i, r.wearerId).catch(() => v);
+    r.account = v.via;
     drivenDevices += v.devices.length - r.devs.length;
     r.devs = v.devices;
     r.status = !r.account ? 'no-account' : !v.connected ? 'unreachable' : v.busy ? 'busy' : !v.devices.length ? 'no-toy' : 'vibrating';
@@ -295,11 +308,9 @@ const lockInfo = l => l && {
 
 /** Where the toys stand for a lock installation: what the widget shows under the pattern. */
 async function toyStatus(lockInstallationId, wearerId, fresh) {
-  let account;
-  try { account = await deviceInstallation(lockInstallationId, wearerId, fresh ? 0 : undefined); } catch { return { status: 'unknown', devices: [] }; }
-  if (!account) return { status: 'no-account', devices: [] };
   try {
-    const v = await vibrators(account.id);
+    const v = await lockVibrators(lockInstallationId, wearerId);
+    if (!v.via) return { status: 'no-account', devices: [] };
     return { status: !v.connected ? 'unreachable' : v.busy ? 'busy' : !v.devices.length ? 'no-toy' : 'ready', devices: v.devices.map(d => d.name) };
   } catch (e) { return { status: e.code === 'RR-PLUGIN-013' ? 'no-consent' : 'unknown', devices: [] }; }
 }

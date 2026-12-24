@@ -5,15 +5,14 @@ hygiene unlock runs on that lock, the wearer's Intiface toys buzz with the patte
 
 ## How it is added
 
-Reach does not let a plugin on a lock reach devices, because a lock has a wearer and a keyholder. So the plugin
-is added in two places, and this server pairs them:
+Add it to the lock, nothing else. Through that one installation the server reads the lock, starts the hygiene
+unlock and drives the toys of the lock's wearer (`device:read` and `device:control` on a lock reach the wearer,
+whoever added the plugin). Toys can only be driven while the wearer has Reach open, Intiface Central connected
+there, and plugin control switched on (Settings > Device control).
 
-1. **On the lock** (`lock:read`, `lock:hygiene`): shows the widget with the pattern picker and the start button.
-2. **On the wearer's own account** (`device:read`, `device:control`): lets the server reach the wearer's toys.
-
-The toys are found through the account installation of the lock's wearer, or else an account installation the
-lock installation is attached to. Toys can only be driven while the wearer has Reach open, Intiface Central
-connected there, and plugin control switched on (Settings > Device control).
+A Reach server from before lock installations could reach devices answers `RR-PLUGIN-015`. The server then falls
+back to an installation on the wearer's own dashboard, if there is one. A dashboard tile is otherwise optional: it
+only shows whether the toys are in reach and has a **Test buzz** button.
 
 ## Patterns
 
